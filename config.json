@@ -1,0 +1,15 @@
+{
+  "rules": {
+    "Images":      [".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".svg", ".ico", ".tiff"],
+    "Documents":   [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".csv", ".odt"],
+    "Archives":    [".zip", ".rar", ".7z", ".tar", ".gz", ".bz2", ".xz"],
+    "Installers":  [".exe", ".msi", ".dmg", ".pkg", ".deb", ".rpm"],
+    "Audio_Video": [".mp3", ".wav", ".flac", ".aac", ".mp4", ".mkv", ".avi", ".mov", ".wmv", ".m4a"],
+    "Code":        [".py", ".js", ".ts", ".html", ".css", ".json", ".xml", ".yaml", ".yml", ".sh", ".bat", ".ps1", ".java", ".cpp", ".c", ".cs"],
+    "Others":      []
+  },
+  "incomplete_extensions": [".crdownload", ".part", ".tmp"],
+  "watch_folder": null,
+  "image_max_width": 1920,
+  "image_quality": 85
+}
