@@ -17,6 +17,7 @@ from pathlib import Path
 
 import organizer
 import history
+import watcher
 
 
 # ---------------------------------------------------------------------------
@@ -173,8 +174,7 @@ def main() -> None:
 
     elif args.watch:
         logging.info("Mode: REAL-TIME watch  (press Ctrl+C to stop)")
-        # TODO (Session 3): call watcher.start(target_folder, config, args)
-        print("[STUB] Watcher logic will be implemented in a later session.")
+        watcher.start(target_folder, config, args)
 
 
 if __name__ == "__main__":
