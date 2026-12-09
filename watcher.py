@@ -50,11 +50,12 @@ class DownloadEventHandler(FileSystemEventHandler):
     dry_run : bool              If True, print planned moves without acting.
     """
 
-    def __init__(self, folder: Path, config: dict, dry_run: bool) -> None:
+    def __init__(self, folder: Path, config: dict, dry_run: bool, compress_images: bool = False) -> None:
         super().__init__()
-        self.folder  = folder
-        self.config  = config
-        self.dry_run = dry_run
+        self.folder          = folder
+        self.config          = config
+        self.dry_run         = dry_run
+        self.compress_images = compress_images
 
         # Track files currently being processed to avoid duplicate triggers
         self._in_progress: set[str] = set()
@@ -109,7 +110,11 @@ class DownloadEventHandler(FileSystemEventHandler):
 
         batch_id = str(uuid.uuid4())
         history.init_db()
-        organizer.move_file(file, dest_folder, self.dry_run, batch_id)
+        organizer.move_file(
+            file, dest_folder, self.dry_run, batch_id,
+            compress_images=self.compress_images,
+            config=self.config,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -164,6 +169,7 @@ def start(folder: Path, config: dict, args) -> None:
         folder=folder,
         config=config,
         dry_run=args.dry_run,
+        compress_images=getattr(args, "compress_images", False),
     )
 
     observer = Observer()
