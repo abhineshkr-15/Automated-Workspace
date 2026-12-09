@@ -16,6 +16,7 @@ import uuid
 from pathlib import Path
 
 import history
+import image_optimizer
 
 
 # ---------------------------------------------------------------------------
@@ -87,16 +88,20 @@ def move_file(
     dest_folder: Path,
     dry_run: bool,
     batch_id: str,
+    compress_images: bool = False,
+    config: dict | None = None,
 ) -> bool:
     """
     Move *src* into *dest_folder*, handling collisions and logging the move.
 
     Parameters
     ----------
-    src         : Path   File to move.
-    dest_folder : Path   Target subfolder (will be created if missing).
-    dry_run     : bool   If True, only print the planned move — touch nothing.
-    batch_id    : str    UUID for this sweep; passed to history.log_move().
+    src             : Path   File to move.
+    dest_folder     : Path   Target subfolder (will be created if missing).
+    dry_run         : bool   If True, only print the planned move — touch nothing.
+    batch_id        : str    UUID for this sweep; passed to history.log_move().
+    compress_images : bool   If True, optimise images after moving (needs Pillow).
+    config          : dict   Full config — passed to image_optimizer if needed.
 
     Returns
     -------
@@ -105,7 +110,8 @@ def move_file(
     dest = resolve_collision(dest_folder / src.name)
 
     if dry_run:
-        print(f"  [DRY-RUN]  {src.name}  →  {dest.relative_to(src.parent.parent)}")
+        tag = "  + compress" if compress_images and image_optimizer.should_optimize(src) else ""
+        print(f"  [DRY-RUN]  {src.name}  →  {dest_folder.name}/{dest.name}{tag}")
         return True
 
     try:
@@ -113,6 +119,11 @@ def move_file(
         shutil.move(str(src), str(dest))
         history.log_move(batch_id, src, dest)
         logging.info("Moved  %-40s  →  %s", src.name, dest_folder.name)
+
+        # Optimise in-place after the move so the original is never touched
+        if config is not None:
+            image_optimizer.optimize_if_needed(dest, config, compress_images)
+
         return True
 
     except PermissionError:
@@ -180,7 +191,11 @@ def sweep(folder: Path, config: dict, args) -> None:
             skipped += 1
             continue
 
-        success = move_file(file, dest_folder, args.dry_run, batch_id)
+        success = move_file(
+            file, dest_folder, args.dry_run, batch_id,
+            compress_images=getattr(args, "compress_images", False),
+            config=config,
+        )
         if success:
             moved += 1
         else:
