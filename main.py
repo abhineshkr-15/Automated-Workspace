@@ -7,6 +7,7 @@ Usage examples:
     python main.py --once --dry-run
     python main.py --once --compress-images
     python main.py --undo
+    python main.py --once --log-file organizer.log
 """
 
 import argparse
@@ -21,18 +22,38 @@ import watcher
 
 
 # ---------------------------------------------------------------------------
-# Logging setup
+# Logging setup  (console + optional rotating file)
 # ---------------------------------------------------------------------------
 
-def setup_logging(verbose: bool = False) -> None:
-    """Configure root logger to write to console (and later a log file)."""
+def setup_logging(verbose: bool = False, log_file: Path | None = None) -> None:
+    """
+    Configure the root logger.
+
+    Always writes INFO (or DEBUG with --verbose) to stdout.
+    When log_file is given, also writes to a rotating file (max 1 MB, 3 backups).
+    """
     level = logging.DEBUG if verbose else logging.INFO
-    logging.basicConfig(
-        format="%(asctime)s  %(levelname)-8s  %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S",
-        level=level,
-        handlers=[logging.StreamHandler(sys.stdout)],
-    )
+
+    fmt     = "%(asctime)s  %(levelname)-8s  %(message)s"
+    datefmt = "%Y-%m-%d %H:%M:%S"
+
+    handlers: list[logging.Handler] = [logging.StreamHandler(sys.stdout)]
+
+    if log_file:
+        from logging.handlers import RotatingFileHandler
+        file_handler = RotatingFileHandler(
+            log_file,
+            maxBytes=1 * 1024 * 1024,   # 1 MB per file
+            backupCount=3,
+            encoding="utf-8",
+        )
+        file_handler.setFormatter(logging.Formatter(fmt, datefmt))
+        handlers.append(file_handler)
+
+    logging.basicConfig(format=fmt, datefmt=datefmt, level=level, handlers=handlers)
+
+    if log_file:
+        logging.debug("Logging to file: %s", log_file)
 
 
 # ---------------------------------------------------------------------------
@@ -111,6 +132,14 @@ Examples:
         action="store_true",
         help="Enable DEBUG-level logging output.",
     )
+    parser.add_argument(
+        "--log-file",
+        type=Path,
+        default=None,
+        metavar="PATH",
+        help="Also write logs to this file (rotating, max 1 MB). "
+             "Example: --log-file organizer.log",
+    )
 
     return parser
 
@@ -149,8 +178,10 @@ def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
 
-    setup_logging(verbose=args.verbose)
+    setup_logging(verbose=args.verbose, log_file=args.log_file)
     config = load_config()
+
+    logging.debug("Python organizer starting up.")
 
     # Undo mode doesn't need a folder
     if args.undo:
@@ -159,21 +190,23 @@ def main() -> None:
         return
 
     target_folder = resolve_target_folder(args.folder, config)
-    logging.info("Target folder: %s", target_folder)
+    logging.info("Target folder : %s", target_folder)
 
-    if args.dry_run:
-        logging.info("DRY-RUN enabled — no files will be moved.")
-
-    if args.compress_images:
-        logging.info("Image compression enabled.")
+    flags = []
+    if args.dry_run:        flags.append("dry-run")
+    if args.compress_images: flags.append("compress-images")
+    if args.verbose:        flags.append("verbose")
+    if args.log_file:       flags.append(f"log→{args.log_file}")
+    if flags:
+        logging.info("Flags         : %s", "  ".join(flags))
 
     # --- Dispatch to mode ---
     if args.once:
-        logging.info("Mode: ONE-TIME sweep")
+        logging.info("Mode          : ONE-TIME sweep")
         organizer.sweep(target_folder, config, args)
 
     elif args.watch:
-        logging.info("Mode: REAL-TIME watch  (press Ctrl+C to stop)")
+        logging.info("Mode          : REAL-TIME watch  (press Ctrl+C to stop)")
         watcher.start(target_folder, config, args)
 
 
